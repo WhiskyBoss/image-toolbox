@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171321">
+<meta name="description" content="圖片工具箱：縮放、壓縮、轉格式、旋轉、濾鏡、浮水印，全部在瀏覽器本機處理，照片不會上傳。">
+<title>圖片工具箱｜縮放・壓縮・轉檔・浮水印（不上傳）</title>
+<style>
+  :root{
+    --bg:#171321; --panel:#221b33; --panel2:#2b2242; --ink:#f2eefb; --muted:#b3a8cc;
+    --violet:#a78bfa; --pink:#f472b6; --teal:#2dd4bf; --red:#fb7185; --line:rgba(242,238,251,.14);
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    background:radial-gradient(110% 55% at 50% 0%,#35255e 0%,var(--bg) 62%); color:var(--ink);
+    min-height:100dvh; padding:16px 14px calc(24px + var(--safe-b));}
+  .wrap{max-width:1040px; margin:0 auto;}
+  header{text-align:center; margin:6px 0 12px;}
+  h1{font-size:clamp(25px,6vw,38px); margin:0 0 6px;}
+  h1 .grad{background:linear-gradient(90deg,var(--violet),var(--pink)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  header p{margin:0; color:var(--muted); font-size:14.5px;}
+  .privacy{
+    background:rgba(45,212,191,.1); border:1px solid rgba(45,212,191,.55); color:#b9f4ea;
+    border-radius:14px; padding:11px 14px; font-size:14.5px; line-height:1.65; text-align:center; margin-bottom:14px;
+  }
+  #dropzone{
+    border:2.5px dashed rgba(167,139,250,.65); border-radius:22px; padding:38px 18px; text-align:center;
+    background:rgba(167,139,250,.06); cursor:pointer; transition:.15s;
+  }
+  #dropzone.drag{background:rgba(167,139,250,.2); border-color:var(--pink); transform:scale(1.01);}
+  #dropzone .big{font-size:46px;}
+  #dropzone .t{font-size:19px; font-weight:900; margin:8px 0 4px;}
+  #dropzone .s{color:var(--muted); font-size:13.5px; line-height:1.7;}
+  #errorMsg{display:none; background:rgba(251,113,133,.12); border:1px solid var(--red); color:#fecdd3;
+    border-radius:13px; padding:11px 14px; font-size:14.5px; margin-top:12px; line-height:1.6;}
+
+  #editor{display:none; margin-top:16px;}
+  .layout{display:grid; grid-template-columns:1.35fr 1fr; gap:14px; align-items:start;}
+  @media (max-width:760px){ .layout{grid-template-columns:1fr;} }
+  .stage{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:14px;}
+  .canvas-box{
+    background:repeating-conic-gradient(#2a2340 0% 25%, #241d38 0% 50%) 0 0/22px 22px;
+    border-radius:14px; display:flex; align-items:center; justify-content:center; min-height:240px; overflow:hidden;
+  }
+  #preview{max-width:100%; max-height:62dvh; display:block;}
+  .compare{display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; margin-top:13px; text-align:center;}
+  .compare .box{background:rgba(0,0,0,.25); border-radius:13px; padding:10px 6px;}
+  .compare .k{font-size:11.5px; color:var(--muted); letter-spacing:.12em; font-weight:700;}
+  .compare .v{font-size:17px; font-weight:900; font-variant-numeric:tabular-nums; margin-top:2px;}
+  .compare .d{font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums;}
+  .compare .arrow{font-size:22px; color:var(--violet);}
+  #savedLine{text-align:center; color:var(--teal); font-weight:800; font-size:14.5px; margin-top:9px; min-height:20px;}
+  .stage-btns{display:flex; gap:9px; margin-top:12px; flex-wrap:wrap;}
+  button.act{font:inherit; font-weight:800; font-size:15.5px; cursor:pointer; min-height:52px; padding:10px 16px;
+    border-radius:14px; border:1px solid var(--line); background:var(--panel2); color:var(--ink); flex:1;}
+  button.act:active{transform:scale(.97);}
+  #downloadBtn{background:linear-gradient(90deg,var(--violet),var(--pink)); color:#1d1030; border:0; flex:1.6; font-size:17px;}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:16px;}
+  .panel h2{font-size:15px; margin:16px 0 10px; letter-spacing:.06em; color:var(--violet);}
+  .panel h2:first-child{margin-top:0;}
+  .row{display:flex; gap:9px; align-items:center; flex-wrap:wrap;}
+  .row + .row{margin-top:9px;}
+  label.f{font-size:13.5px; color:var(--muted); font-weight:700;}
+  input[type="number"],input[type="text"],select{
+    font:inherit; font-size:15.5px; color:var(--ink); background:var(--panel2);
+    border:1px solid var(--line); border-radius:11px; min-height:47px; padding:8px 11px; outline:none;
+  }
+  input[type="number"]{width:104px; text-align:center; font-weight:800;}
+  input[type="text"]{flex:1; min-width:140px;}
+  select{min-width:118px;}
+  .preset{font:inherit; font-weight:800; font-size:13.5px; cursor:pointer; min-height:42px; padding:7px 13px;
+    border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--muted);}
+  .preset:active{background:var(--violet); color:#1d1030;}
+  .tool-btn{font:inherit; font-weight:800; font-size:14.5px; cursor:pointer; min-height:48px; padding:9px 13px;
+    border-radius:12px; border:1px solid var(--line); background:var(--panel2); color:var(--ink); flex:1;}
+  .tool-btn.on{background:var(--violet); color:#1d1030;}
+  .slider-row{display:grid; grid-template-columns:64px 1fr 52px; gap:10px; align-items:center; margin-top:9px;}
+  .slider-row label{font-size:13.5px; color:var(--muted); font-weight:700;}
+  .slider-row output{text-align:right; font-variant-numeric:tabular-nums; font-weight:800; font-size:13.5px;}
+  input[type="range"]{width:100%; accent-color:var(--violet); height:34px;}
+  .check{display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; cursor:pointer; min-height:44px;}
+  .check input{width:22px; height:22px; accent-color:var(--violet);}
+  .hint{color:var(--muted); font-size:12.5px; line-height:1.65; margin-top:8px;}
+  footer{color:var(--muted); font-size:12.5px; line-height:1.85; margin-top:22px; text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🖼️ 圖片<span class="grad">工具箱</span></h1>
+    <p>縮放・壓縮・轉格式・旋轉・濾鏡・浮水印，一站搞定</p>
+  </header>
+
+  <div class="privacy">🔒 <b>照片不會上傳</b>：所有處理都在你的瀏覽器本機完成（Canvas），
+    沒有伺服器、沒有追蹤，關掉頁面就什麼都不留。</div>
+
+  <div id="dropzone" role="button" tabindex="0" aria-label="選擇圖片">
+    <div class="big">📸</div>
+    <div class="t">拖放圖片到這裡，或點一下選擇</div>
+    <div class="s">也可以直接貼上（Ctrl／⌘ + V）剪貼簿圖片<br>支援 JPG / PNG / WebP / GIF / BMP 等瀏覽器可讀格式</div>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" hidden>
+  <p id="errorMsg" role="alert"></p>
+
+  <main id="editor">
+    <div class="layout">
+      <section class="stage">
+        <div class="canvas-box"><canvas id="preview"></canvas></div>
+        <div class="compare">
+          <div class="box"><div class="k">原始</div><div class="v" id="origSize">—</div><div class="d" id="origDims">—</div></div>
+          <div class="arrow">➜</div>
+          <div class="box"><div class="k">輸出（估計）</div><div class="v" id="outSize">—</div><div class="d" id="outDims">—</div></div>
+        </div>
+        <p id="savedLine"></p>
+        <div class="stage-btns">
+          <button class="act" id="newImageBtn">換一張</button>
+          <button class="act" id="resetBtn">↺ 全部重置</button>
+          <button class="act" id="downloadBtn">⬇ 下載圖片</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>📐 尺寸</h2>
+        <div class="row">
+          <label class="f" for="wInput">寬</label><input type="number" id="wInput" min="1" max="20000">
+          <span>×</span>
+          <label class="f" for="hInput">高</label><input type="number" id="hInput" min="1" max="20000">
+          <span class="f">px</span>
+          <label class="check"><input type="checkbox" id="lockAspect" checked>鎖定比例</label>
+        </div>
+        <div class="row" id="pctPresets">
+          <button class="preset" data-pct="25">25%</button>
+          <button class="preset" data-pct="50">50%</button>
+          <button class="preset" data-pct="75">75%</button>
+          <button class="preset" data-pct="100">原始大小</button>
+          <button class="preset" data-pct="200">200%</button>
+        </div>
+
+        <h2>🗜️ 格式與壓縮</h2>
+        <div class="row">
+          <label class="f" for="formatSel">格式</label>
+          <select id="formatSel">
+            <option value="image/jpeg">JPG（檔案小）</option>
+            <option value="image/png">PNG（無損）</option>
+            <option value="image/webp">WebP（更小）</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <label for="quality">品質</label>
+          <input type="range" id="quality" min="10" max="100" value="85">
+          <output id="qualityOut">85</output>
+        </div>
+        <p class="hint" id="qualityHint">品質越低檔案越小、畫質越差；PNG 為無損，品質滑桿不影響。</p>
+
+        <h2>🔄 旋轉與翻轉</h2>
+        <div class="row">
+          <button class="tool-btn" id="rotL">↺ 左轉 90°</button>
+          <button class="tool-btn" id="rotR">↻ 右轉 90°</button>
+        </div>
+        <div class="row">
+          <button class="tool-btn" id="flipH">⇋ 水平翻轉</button>
+          <button class="tool-btn" id="flipV">⇵ 垂直翻轉</button>
+        </div>
+
+        <h2>🎨 濾鏡</h2>
+        <div class="slider-row"><label for="fGray">灰階</label>
+          <input type="range" id="fGray" min="0" max="100" value="0"><output id="fGrayOut">0%</output></div>
+        <div class="slider-row"><label for="fSepia">復古</label>
+          <input type="range" id="fSepia" min="0" max="100" value="0"><output id="fSepiaOut">0%</output></div>
+        <div class="slider-row"><label for="fBright">亮度</label>
+          <input type="range" id="fBright" min="40" max="160" value="100"><output id="fBrightOut">100%</output></div>
+        <div class="slider-row"><label for="fContrast">對比</label>
+          <input type="range" id="fContrast" min="40" max="160" value="100"><output id="fContrastOut">100%</output></div>
+        <div class="slider-row"><label for="fSat">飽和度</label>
+          <input type="range" id="fSat" min="0" max="200" value="100"><output id="fSatOut">100%</output></div>
+
+        <h2>💧 浮水印</h2>
+        <div class="row">
+          <input type="text" id="wmText" placeholder="浮水印文字，如 © Kavalan-Whisky" maxlength="60">
+        </div>
+        <div class="row">
+          <label class="f" for="wmPos">位置</label>
+          <select id="wmPos">
+            <option value="br">右下</option><option value="bl">左下</option>
+            <option value="tr">右上</option><option value="tl">左上</option>
+            <option value="c">中央</option>
+          </select>
+        </div>
+        <div class="slider-row"><label for="wmSize">大小</label>
+          <input type="range" id="wmSize" min="2" max="14" value="5"><output id="wmSizeOut">5%</output></div>
+        <div class="slider-row"><label for="wmOpacity">不透明</label>
+          <input type="range" id="wmOpacity" min="10" max="100" value="70"><output id="wmOpacityOut">70%</output></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    ⚠️ 免責聲明：本站為非營利、僅供教育與資訊參考的工具，圖片全程在本機處理、不上傳；
+    處理結果（畫質、檔案大小、色彩）因瀏覽器而異，請自行備份原圖。
+    請勿用於侵害他人著作權或肖像權之用途，使用者自行負責。
+  </footer>
+</div>
+<script>
+"use strict";
+/* ═══ 圖片工具箱：全本機 Canvas 處理，照片不上傳 ═══ */
+const $ = id => document.getElementById(id);
+
+/* ── 純函數（可測試） ── */
+function formatBytes(n){
+  if (!isFinite(n) || n < 0) return "—";
+  if (n < 1024) return `${Math.round(n)} B`;
+  if (n < 1024**2) return `${(n/1024).toFixed(1)} KB`;
+  return `${(n/1024**2).toFixed(2)} MB`;
+}
+function isImageFile(file){
+  return !!file && (file.type ? file.type.startsWith("image/")
+    : /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name || ""));
+}
+function computeOutputSize(origW, origH, reqW, reqH, lock, changed){
+  reqW = reqW > 0 ? Math.round(reqW) : origW;
+  reqH = reqH > 0 ? Math.round(reqH) : origH;
+  if (lock && origW > 0 && origH > 0){
+    if (changed === "w") reqH = Math.max(1, Math.round(reqW * origH / origW));
+    else if (changed === "h") reqW = Math.max(1, Math.round(reqH * origW / origH));
+  }
+  return { w:Math.min(reqW, 20000), h:Math.min(reqH, 20000) };
+}
+function rotatedSize(w, h, rotation){
+  return rotation % 180 === 0 ? { w, h } : { w:h, h:w };
+}
+function filterString(f){
+  return `grayscale(${f.gray}%) sepia(${f.sepia}%) brightness(${f.bright}%) ` +
+         `contrast(${f.contrast}%) saturate(${f.sat}%)`;
+}
+function outputFilename(name, mime){
+  const ext = { "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp" }[mime] || "png";
+  const base = (name || "image").replace(/\.[^.]+$/, "").replace(/[^\w\- ]+/g, "").trim() || "image";
+  return `${base}-edited.${ext}`;
+}
+function savedPercent(orig, out){
+  if (!orig || !out) return null;
+  return Math.round((1 - out / orig) * 100);
+}
+
+/* ── 狀態 ── */
+const S = {
+  img:null, origW:0, origH:0, fileName:"", fileSize:0,
+  rotation:0, flipH:false, flipV:false, estSize:null,
+};
+function settings(){
+  return {
+    w:+$("wInput").value, h:+$("hInput").value,
+    format:$("formatSel").value, quality:+$("quality").value / 100,
+    gray:+$("fGray").value, sepia:+$("fSepia").value,
+    bright:+$("fBright").value, contrast:+$("fContrast").value, sat:+$("fSat").value,
+    wmText:$("wmText").value.trim(), wmPos:$("wmPos").value,
+    wmSize:+$("wmSize").value, wmOpacity:+$("wmOpacity").value / 100,
+  };
+}
+
+/* 把目前設定畫到 canvas（scale<1 為預覽縮小，=1 為全解析度輸出） */
+function drawTo(canvas, scale){
+  const s = settings();
+  const base = computeOutputSize(S.origW, S.origH, s.w, s.h, false);
+  const out = rotatedSize(base.w, base.h, S.rotation);
+  canvas.width = Math.max(1, Math.round(out.w * scale));
+  canvas.height = Math.max(1, Math.round(out.h * scale));
+  const ctx = canvas.getContext && canvas.getContext("2d");
+  if (!ctx || !S.img) return out;
+  if (s.format === "image/jpeg"){           // JPG 無透明，填白底
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.save();
+  ctx.translate(canvas.width/2, canvas.height/2);
+  ctx.rotate(S.rotation * Math.PI / 180);
+  ctx.scale((S.flipH ? -1 : 1) * scale, (S.flipV ? -1 : 1) * scale);
+  try{ ctx.filter = filterString(s); }catch(e){}
+  ctx.drawImage(S.img, -base.w/2, -base.h/2, base.w, base.h);
+  ctx.restore();
+  if (s.wmText){
+    const fontPx = Math.max(12, canvas.width * s.wmSize / 100);
+    ctx.save();
+    ctx.font = `800 ${fontPx}px system-ui, sans-serif`;
+    ctx.fillStyle = `rgba(255,255,255,${s.wmOpacity})`;
+    ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = fontPx / 6;
+    const pad = fontPx * .7, tw = ctx.measureText(s.wmText).width;
+    const pos = {
+      br:[canvas.width - tw - pad, canvas.height - pad],
+      bl:[pad, canvas.height - pad],
+      tr:[canvas.width - tw - pad, pad + fontPx],
+      tl:[pad, pad + fontPx],
+      c:[(canvas.width - tw)/2, canvas.height/2],
+    }[s.wmPos];
+    ctx.fillText(s.wmText, pos[0], pos[1]);
+    ctx.restore();
+  }
+  return out;
+}
+
+let estTimer = null;
+function refresh(){
+  if (!S.img) return;
+  const s = settings();
+  const base = computeOutputSize(S.origW, S.origH, s.w, s.h, false);
+  const out = rotatedSize(base.w, base.h, S.rotation);
+  const previewScale = Math.min(1, 1000 / Math.max(out.w, out.h));
+  drawTo($("preview"), previewScale);
+  $("origSize").textContent = formatBytes(S.fileSize);
+  $("origDims").textContent = `${S.origW} × ${S.origH} px`;
+  $("outDims").textContent = `${out.w} × ${out.h} px`;
+  $("quality").disabled = s.format === "image/png";
+  $("flipH").classList.toggle("on", S.flipH);
+  $("flipV").classList.toggle("on", S.flipV);
+  clearTimeout(estTimer);
+  estTimer = setTimeout(estimateSize, 250);
+}
+function estimateSize(){
+  if (!S.img) return;
+  const s = settings();
+  const full = document.createElement("canvas");
+  drawTo(full, 1);
+  if (!full.toBlob){ $("outSize").textContent = "—"; return; }
+  full.toBlob(blob => {
+    if (!blob) return;
+    S.estSize = blob.size;
+    $("outSize").textContent = formatBytes(blob.size);
+    const pct = savedPercent(S.fileSize, blob.size);
+    $("savedLine").textContent = pct === null ? ""
+      : pct > 0 ? `🎉 檔案縮小 ${pct}%（省 ${formatBytes(S.fileSize - blob.size)}）`
+      : pct < 0 ? `檔案變大 ${-pct}%（放大或轉 PNG 常見）` : "檔案大小差不多";
+  }, s.format, s.quality);
+}
+
+function showError(msg){
+  const e = $("errorMsg");
+  e.textContent = msg; e.style.display = msg ? "block" : "none";
+}
+function loadFile(file){
+  if (!file) return;
+  if (!isImageFile(file)){
+    showError(`⚠️「${file.name || "這個檔案"}」不是圖片檔，請選擇 JPG / PNG / WebP 等圖片。`);
+    return;
+  }
+  showError("");
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    S.img = img; S.origW = img.naturalWidth; S.origH = img.naturalHeight;
+    S.fileName = file.name || "pasted-image.png"; S.fileSize = file.size || 0;
+    S.rotation = 0; S.flipH = S.flipV = false;
+    $("wInput").value = S.origW; $("hInput").value = S.origH;
+    if (/\.png$/i.test(S.fileName)) $("formatSel").value = "image/png";
+    else if (/\.webp$/i.test(S.fileName)) $("formatSel").value = "image/webp";
+    else $("formatSel").value = "image/jpeg";
+    $("editor").style.display = "block";
+    $("dropzone").style.display = "none";
+    refresh();
+    $("editor").scrollIntoView({ behavior:"smooth", block:"start" });
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    showError("⚠️ 這張圖片讀取失敗（可能是瀏覽器不支援的格式，如 HEIC），請先轉成 JPG/PNG 再試。");
+  };
+  img.src = url;
+}
+function resetAll(){
+  if (!S.img) return;
+  S.rotation = 0; S.flipH = S.flipV = false;
+  $("wInput").value = S.origW; $("hInput").value = S.origH;
+  $("quality").value = 85;
+  ["fGray","fSepia"].forEach(id => $(id).value = 0);
+  ["fBright","fContrast","fSat"].forEach(id => $(id).value = 100);
+  $("wmText").value = "";
+  syncOutputs(); refresh();
+}
+function syncOutputs(){
+  $("qualityOut").textContent = $("quality").value;
+  $("fGrayOut").textContent = $("fGray").value + "%";
+  $("fSepiaOut").textContent = $("fSepia").value + "%";
+  $("fBrightOut").textContent = $("fBright").value + "%";
+  $("fContrastOut").textContent = $("fContrast").value + "%";
+  $("fSatOut").textContent = $("fSat").value + "%";
+  $("wmSizeOut").textContent = $("wmSize").value + "%";
+  $("wmOpacityOut").textContent = $("wmOpacity").value + "%";
+}
+
+/* ── 事件 ── */
+const dz = $("dropzone"), fi = $("fileInput");
+dz.addEventListener("click", () => fi.click());
+dz.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") fi.click(); });
+fi.addEventListener("change", () => { loadFile(fi.files[0]); fi.value = ""; });
+["dragenter","dragover"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.add("drag");
+}));
+["dragleave","drop"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.remove("drag");
+}));
+dz.addEventListener("drop", e => loadFile(e.dataTransfer.files[0]));
+document.addEventListener("paste", e => {
+  const item = [...(e.clipboardData || {}).items || []]
+    .find(i => i.type && i.type.startsWith("image/"));
+  if (item) loadFile(item.getAsFile());
+});
+$("newImageBtn").addEventListener("click", () => fi.click());
+$("resetBtn").addEventListener("click", resetAll);
+
+function onSize(changed){
+  const size = computeOutputSize(S.origW, S.origH,
+    +$("wInput").value, +$("hInput").value, $("lockAspect").checked, changed);
+  $("wInput").value = size.w; $("hInput").value = size.h;
+  refresh();
+}
+$("wInput").addEventListener("input", () => onSize("w"));
+$("hInput").addEventListener("input", () => onSize("h"));
+$("pctPresets").addEventListener("click", e => {
+  const b = e.target.closest("[data-pct]"); if (!b || !S.img) return;
+  const p = +b.dataset.pct / 100;
+  $("wInput").value = Math.max(1, Math.round(S.origW * p));
+  $("hInput").value = Math.max(1, Math.round(S.origH * p));
+  refresh();
+});
+$("rotL").addEventListener("click", () => { S.rotation = (S.rotation + 270) % 360; refresh(); });
+$("rotR").addEventListener("click", () => { S.rotation = (S.rotation + 90) % 360; refresh(); });
+$("flipH").addEventListener("click", () => { S.flipH = !S.flipH; refresh(); });
+$("flipV").addEventListener("click", () => { S.flipV = !S.flipV; refresh(); });
+["formatSel","quality","fGray","fSepia","fBright","fContrast","fSat",
+ "wmText","wmPos","wmSize","wmOpacity"].forEach(id =>
+  $(id).addEventListener("input", () => { syncOutputs(); refresh(); }));
+
+$("downloadBtn").addEventListener("click", () => {
+  if (!S.img) return;
+  const s = settings();
+  const full = document.createElement("canvas");
+  drawTo(full, 1);                       // 下載用全解析度
+  full.toBlob(blob => {
+    if (!blob){ showError("⚠️ 產生圖片失敗，圖片可能太大，請先縮小尺寸再下載。"); return; }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = outputFilename(S.fileName, s.format);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, s.format, s.quality);
+});
+
+syncOutputs();
+window.__app = { formatBytes, isImageFile, computeOutputSize, rotatedSize,
+  filterString, outputFilename, savedPercent,
+  state: () => ({ loaded:!!S.img, origW:S.origW, origH:S.origH,
+                  rotation:S.rotation, flipH:S.flipH, flipV:S.flipV }) };
+</script>
+</body>
+</html>
